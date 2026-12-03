@@ -29,6 +29,11 @@ fun AppEstacionamiento() {
 
     val context = LocalContext.current
 
+    // Conexion simulada del estacionamiento.
+    val conexion: Conexion = remember {
+        SimuladorConexion()
+    }
+
     var pantalla by remember { mutableStateOf("login") }
 
     val plazas = remember {
@@ -73,8 +78,21 @@ fun AppEstacionamiento() {
             },
 
             onSalir = {
+                conexion.cerrar()
                 Bitacora.registrar(context, "Sesion cerrada")
                 pantalla = "login"
+            },
+
+            onControl = {
+                pantalla = "control"
+            }
+        )
+
+        "control" -> PantallaControl(
+            conexion = conexion,
+
+            onVolver = {
+                pantalla = "lista"
             }
         )
 

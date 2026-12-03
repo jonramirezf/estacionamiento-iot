@@ -15,7 +15,8 @@ fun PantallaLista(
     onNuevo: () -> Unit,
     onEditar: (Plaza) -> Unit,
     onEliminar: (Plaza) -> Unit,
-    onSalir: () -> Unit
+    onSalir: () -> Unit,
+    onControl: () -> Unit
 ) {
     Scaffold(
         floatingActionButton = {
@@ -46,6 +47,16 @@ fun PantallaLista(
                     Text("Salir")
                 }
             }
+
+            // Boton para acceder al control IoT.
+            Button(
+                onClick = onControl,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Control IoT")
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             if (plazas.isEmpty()) {
                 Text("No hay plazas. Presiona + para agregar una.")
@@ -80,6 +91,7 @@ fun TarjetaPlaza(
         ) {
 
             Column(modifier = Modifier.weight(1f)) {
+
                 Text(
                     plaza.codigo,
                     style = MaterialTheme.typography.titleMedium
