@@ -29,7 +29,6 @@ fun AppEstacionamiento() {
 
     val context = LocalContext.current
 
-    // Conexion simulada del estacionamiento.
     val conexion: Conexion = remember {
         SimuladorConexion()
     }
@@ -52,12 +51,33 @@ fun AppEstacionamiento() {
 
     when (pantalla) {
 
+        // Inicio de sesion.
         "login" -> PantallaLogin(
             onLoginOk = {
-                pantalla = "lista"
+                pantalla = "inicio"
             }
         )
 
+        // Panel principal de ParkControl.
+        "inicio" -> PantallaInicio(
+            plazas = plazas,
+
+            onPlazas = {
+                pantalla = "lista"
+            },
+
+            onControl = {
+                pantalla = "control"
+            },
+
+            onSalir = {
+                conexion.cerrar()
+                Bitacora.registrar(context, "Sesion cerrada")
+                pantalla = "login"
+            }
+        )
+
+        // Gestion de plazas.
         "lista" -> PantallaLista(
             plazas = plazas,
 
@@ -74,13 +94,15 @@ fun AppEstacionamiento() {
             onEliminar = {
                 plazas.remove(it)
                 Almacen.guardar(context, plazas)
-                Bitacora.registrar(context, "Plaza eliminada: ${it.codigo}")
+
+                Bitacora.registrar(
+                    context,
+                    "Plaza eliminada: ${it.codigo}"
+                )
             },
 
             onSalir = {
-                conexion.cerrar()
-                Bitacora.registrar(context, "Sesion cerrada")
-                pantalla = "login"
+                pantalla = "inicio"
             },
 
             onControl = {
@@ -88,14 +110,16 @@ fun AppEstacionamiento() {
             }
         )
 
+        // Control de acceso.
         "control" -> PantallaControl(
             conexion = conexion,
 
             onVolver = {
-                pantalla = "lista"
+                pantalla = "inicio"
             }
         )
 
+        // Formulario de plazas.
         "form" -> PantallaFormulario(
             plaza = editando,
 
@@ -111,7 +135,10 @@ fun AppEstacionamiento() {
 
                     siguienteId++
 
-                    Bitacora.registrar(context, "Plaza creada: $codigo")
+                    Bitacora.registrar(
+                        context,
+                        "Plaza creada: $codigo"
+                    )
 
                 } else {
 
@@ -125,7 +152,10 @@ fun AppEstacionamiento() {
                         tipo = tipo
                     )
 
-                    Bitacora.registrar(context, "Plaza editada: $codigo")
+                    Bitacora.registrar(
+                        context,
+                        "Plaza editada: $codigo"
+                    )
                 }
 
                 Almacen.guardar(context, plazas)
