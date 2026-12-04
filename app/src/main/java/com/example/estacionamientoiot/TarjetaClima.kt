@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,7 +30,7 @@ fun TarjetaClima() {
         mutableStateOf(false)
     }
 
-    // Consultar la API meteorologica.
+    // Consultar informacion meteorologica.
     suspend fun consultarClima() {
 
         cargando = true
@@ -54,7 +55,7 @@ fun TarjetaClima() {
         }
     }
 
-    // Consultar al ingresar a la pantalla.
+    // Consulta inicial.
     LaunchedEffect(Unit) {
 
         consultarClima()
@@ -62,30 +63,64 @@ fun TarjetaClima() {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
             containerColor = Blanco
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 1.dp
         )
     ) {
 
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement =
-                Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
 
-            Text(
-                text = "Pronóstico de hoy",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextoPrincipal
-            )
+            // Encabezado y boton de actualizacion.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
 
-            Text(
-                text = "Santiago de Chile",
-                fontSize = 13.sp,
-                color = TextoSecundario
-            )
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+
+                    Text(
+                        "Pronóstico de hoy",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextoPrincipal
+                    )
+
+                    Text(
+                        "Santiago de Chile",
+                        fontSize = 12.sp,
+                        color = TextoSecundario
+                    )
+                }
+
+                IconButton(
+                    onClick = {
+
+                        scope.launch {
+                            consultarClima()
+                        }
+                    },
+                    enabled = !cargando
+                ) {
+
+                    Text(
+                        "↻",
+                        fontSize = 28.sp,
+                        color = if (cargando)
+                            GrisDesconectado
+                        else
+                            AzulPrincipal
+                    )
+                }
+            }
 
             when {
 
@@ -97,8 +132,8 @@ fun TarjetaClima() {
                     )
 
                     Text(
-                        "Consultando información meteorológica...",
-                        fontSize = 13.sp,
+                        "Consultando clima...",
+                        fontSize = 12.sp,
                         color = TextoSecundario
                     )
                 }
@@ -108,90 +143,68 @@ fun TarjetaClima() {
 
                     Text(
                         "Información no disponible",
-                        color = RojoOcupado,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = RojoOcupado
                     )
 
                     Text(
-                        "No fue posible consultar el clima. " +
-                                "Verifica tu conexión a internet.",
-                        fontSize = 13.sp,
+                        "Verifica tu conexión a internet.",
+                        fontSize = 12.sp,
                         color = TextoSecundario
                     )
                 }
 
-                // Respuesta valida de la API.
+                // Informacion meteorologica valida.
                 probabilidad != null -> {
 
                     val porcentaje = probabilidad ?: 0
 
-                    Text(
-                        text = "$porcentaje%",
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AzulPrincipal
-                    )
+                    Row(
+                        verticalAlignment =
+                            Alignment.CenterVertically,
+                        horizontalArrangement =
+                            Arrangement.spacedBy(12.dp)
+                    ) {
 
-                    Text(
-                        "Probabilidad máxima de precipitación",
-                        fontSize = 13.sp,
-                        color = TextoSecundario
-                    )
+                        Text(
+                            "$porcentaje%",
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AzulPrincipal
+                        )
 
-                    HorizontalDivider(
-                        color = Borde
-                    )
+                        Text(
+                            "Probabilidad máxima\n" +
+                                    "de precipitación",
+                            fontSize = 12.sp,
+                            color = TextoSecundario
+                        )
+                    }
 
                     if (porcentaje >= 50) {
 
                         Text(
-                            "Precaución por posibles precipitaciones",
-                            color = AmbarAlerta,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Text(
-                            "Se recomienda utilizar plazas cubiertas.",
-                            color = TextoSecundario,
-                            fontSize = 13.sp
+                            "Precaución: se recomiendan plazas cubiertas.",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = AmbarAlerta
                         )
 
                     } else {
 
                         Text(
-                            "Baja probabilidad de precipitación " +
-                                    "según el umbral de aviso.",
-                            color = VerdeDisponible,
-                            fontSize = 13.sp
+                            "Baja probabilidad de precipitación",
+                            fontSize = 12.sp,
+                            color = VerdeDisponible
                         )
                     }
                 }
             }
 
-            OutlinedButton(
-                onClick = {
-
-                    scope.launch {
-
-                        consultarClima()
-                    }
-                },
-                enabled = !cargando,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-
-                Text(
-                    if (cargando)
-                        "Consultando..."
-                    else
-                        "Actualizar clima"
-                )
-            }
-
             Text(
                 "Fuente: Open-Meteo",
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 color = TextoSecundario
             )
         }

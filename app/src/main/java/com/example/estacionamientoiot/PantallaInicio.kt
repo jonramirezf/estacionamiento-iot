@@ -245,6 +245,9 @@ fun PantallaInicio(
                 }
             }
 
+            // Informacion meteorologica.
+            TarjetaClima()
+
             // Disponibilidad por niveles.
             Text(
                 "Disponibilidad por nivel",
@@ -266,9 +269,6 @@ fun PantallaInicio(
                         plazas = espacios
                     )
                 }
-
-            // Informacion meteorologica.
-            TarjetaClima()
 
             Spacer(modifier = Modifier.height(8.dp))
         }
