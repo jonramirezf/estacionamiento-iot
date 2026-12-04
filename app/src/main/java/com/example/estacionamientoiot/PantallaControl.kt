@@ -1,14 +1,20 @@
 package com.example.estacionamientoiot
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.estacionamientoiot.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -25,15 +31,15 @@ fun PantallaControl(
     var ocupacion by remember { mutableStateOf("Sin datos") }
     var barrera by remember { mutableStateOf("Cerrada") }
     var mensaje by remember { mutableStateOf("") }
+    var mostrarDiagnostico by remember { mutableStateOf(false) }
 
-    // Cierra la conexion al abandonar la pantalla.
     DisposableEffect(conexion) {
         onDispose {
             conexion.cerrar()
         }
     }
 
-    // Intenta recuperar la conexion hasta tres veces.
+    // Recuperar la conexion.
     suspend fun reconectar() {
 
         conexion.cerrar()
@@ -50,17 +56,17 @@ fun PantallaControl(
 
             if (conexion.conectar()) {
                 conectado = true
-                mensaje = "Conexion recuperada"
+                mensaje = "Conexión recuperada"
                 Bitacora.registrar(context, mensaje)
                 return
             }
         }
 
-        mensaje = "Sin conexion - Modo degradado"
+        mensaje = "Sin conexión - Modo degradado"
         Bitacora.registrar(context, mensaje)
     }
 
-    // Espera una respuesta durante un maximo de 3 segundos.
+    // Timeout de tres segundos.
     suspend fun esperarRespuesta(): String? {
 
         repeat(30) {
@@ -76,7 +82,7 @@ fun PantallaControl(
         return null
     }
 
-    // Valida e interpreta los mensajes recibidos.
+    // Validar las respuestas recibidas.
     fun procesarRespuesta(respuesta: String) {
 
         val datos = Protocolo.leer(respuesta)
@@ -106,7 +112,7 @@ fun PantallaControl(
             }
 
             else -> {
-                mensaje = "Respuesta no valida rechazada"
+                mensaje = "Respuesta no válida rechazada"
                 Bitacora.registrar(context, mensaje)
                 return
             }
@@ -116,7 +122,7 @@ fun PantallaControl(
         Bitacora.registrar(context, respuesta)
     }
 
-    // Envia una orden y espera su respuesta.
+    // Enviar orden al simulador.
     fun enviarOrden(vararg campos: String) {
 
         ocupado = true
@@ -126,7 +132,11 @@ fun PantallaControl(
             val orden = Protocolo.armar(*campos)
 
             conexion.enviar(orden)
-            Bitacora.registrar(context, "Orden enviada: $orden")
+
+            Bitacora.registrar(
+                context,
+                "Orden enviada: $orden"
+            )
 
             val respuesta = esperarRespuesta()
 
@@ -152,173 +162,407 @@ fun PantallaControl(
         }
     }
 
+    // Interfaz visual.
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(FondoClaro)
             .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
 
-        Text(
-            "Control IoT",
-            style = MaterialTheme.typography.headlineMedium
-        )
+        // Encabezado fijo.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(AzulOscuro)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
 
-        Text(
-            if (conectado) "Conectado" else "Sin conexion",
-            color = if (conectado)
-                Color(0xFF2E7D32)
-            else
-                Color(0xFFC62828)
-        )
+            TextButton(
+                onClick = {
+                    conexion.cerrar()
+                    onVolver()
+                },
+                enabled = !ocupado
+            ) {
+                Text(
+                    "←",
+                    color = Blanco,
+                    fontSize = 26.sp
+                )
+            }
 
-        if (!conectado) {
-            Text("Modo degradado: control IoT no disponible")
+            Column {
+
+                Text(
+                    "Control de acceso",
+                    color = Blanco,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    "ParkControl",
+                    color = AzulClaro,
+                    fontSize = 13.sp
+                )
+            }
         }
 
-        Button(
-            onClick = {
-                conectado = conexion.conectar()
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
 
-                if (conectado) {
-                    mensaje = "Conexion establecida"
-                    Bitacora.registrar(context, mensaje)
-                } else {
-                    ocupado = true
+            // Tarjeta de conexion.
+            TarjetaControl("Estado del sistema") {
 
-                    scope.launch {
-                        reconectar()
-                        ocupado = false
+                IndicadorEstado(
+                    texto = if (conectado)
+                        "Conectado"
+                    else
+                        "Desconectado",
+                    color = if (conectado)
+                        VerdeDisponible
+                    else
+                        RojoOcupado
+                )
+
+                if (!conectado) {
+
+                    Text(
+                        "Control remoto no disponible",
+                        color = TextoSecundario,
+                        fontSize = 13.sp
+                    )
+
+                    if (ocupado) {
+                        Text(
+                            "Modo degradado · $mensaje",
+                            color = AmbarAlerta,
+                            fontSize = 13.sp
+                        )
                     }
                 }
-            },
-            enabled = !conectado && !ocupado,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Conectar")
+
+                Button(
+                    onClick = {
+
+                        if (conectado) {
+
+                            conexion.cerrar()
+                            conectado = false
+                            barrera = "Cerrada"
+                            ocupacion = "Sin datos"
+
+                            mensaje = "Conexión cerrada"
+                            Bitacora.registrar(context, mensaje)
+
+                        } else {
+
+                            conectado = conexion.conectar()
+
+                            if (conectado) {
+
+                                mensaje = "Conexión establecida"
+
+                                Bitacora.registrar(
+                                    context,
+                                    mensaje
+                                )
+
+                            } else {
+
+                                ocupado = true
+
+                                scope.launch {
+                                    reconectar()
+                                    ocupado = false
+                                }
+                            }
+                        }
+                    },
+                    enabled = !ocupado,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (conectado)
+                            "Desconectar"
+                        else
+                            "Conectar sistema"
+                    )
+                }
+            }
+
+            // Tarjeta de disponibilidad.
+            TarjetaControl("Disponibilidad") {
+
+                Text(
+                    "Sensor de ocupación",
+                    color = TextoSecundario,
+                    fontSize = 13.sp
+                )
+
+                IndicadorEstado(
+                    texto = ocupacion,
+                    color = when (ocupacion) {
+                        "Libre" -> VerdeDisponible
+                        "Ocupada" -> RojoOcupado
+                        else -> GrisDesconectado
+                    }
+                )
+
+                Button(
+                    onClick = {
+                        enviarOrden("GET", "OCC")
+                    },
+                    enabled = conectado && !ocupado,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Actualizar disponibilidad")
+                }
+            }
+
+            // Tarjeta de barrera.
+            TarjetaControl("Barrera de acceso") {
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            FondoClaro,
+                            RoundedCornerShape(12.dp)
+                        )
+                        .padding(20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+
+                    Column(
+                        horizontalAlignment =
+                            Alignment.CenterHorizontally
+                    ) {
+
+                        Text(
+                            if (barrera == "Abierta")
+                                "╱"
+                            else
+                                "━━━━",
+                            fontSize = 40.sp,
+                            color = if (barrera == "Abierta")
+                                VerdeDisponible
+                            else
+                                RojoOcupado
+                        )
+
+                        Text(
+                            barrera.uppercase(),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AzulOscuro
+                        )
+                    }
+                }
+
+                Row(
+                    horizontalArrangement =
+                        Arrangement.spacedBy(12.dp)
+                ) {
+
+                    Button(
+                        onClick = {
+                            enviarOrden(
+                                "CMD", "BARRERA", "UP"
+                            )
+                        },
+                        enabled = conectado && !ocupado,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Abrir")
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            enviarOrden(
+                                "CMD", "BARRERA", "DOWN"
+                            )
+                        },
+                        enabled = conectado && !ocupado,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Cerrar")
+                    }
+                }
+            }
+
+            // Diagnostico desplegable.
+            TarjetaControl("Diagnóstico del sistema") {
+
+                Text(
+                    "Herramientas de verificación y seguridad.",
+                    color = TextoSecundario,
+                    fontSize = 13.sp
+                )
+
+                OutlinedButton(
+                    onClick = {
+                        mostrarDiagnostico =
+                            !mostrarDiagnostico
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        if (mostrarDiagnostico)
+                            "Ocultar diagnóstico ↑"
+                        else
+                            "Ver diagnóstico ↓"
+                    )
+                }
+
+                if (mostrarDiagnostico) {
+
+                    HorizontalDivider()
+
+                    Text(
+                        "Último mensaje",
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        mensaje.ifEmpty {
+                            "Sin mensajes registrados"
+                        },
+                        color = TextoSecundario,
+                        fontSize = 13.sp
+                    )
+
+                    OutlinedButton(
+                        onClick = {
+
+                            conexion.simularFalla()
+
+                            conectado = false
+                            barrera = "Cerrada"
+                            ocupacion = "Sin datos"
+
+                            Bitacora.registrar(
+                                context,
+                                "Falla de conexión simulada"
+                            )
+
+                            enviarOrden("GET", "OCC")
+                        },
+                        enabled = conectado && !ocupado,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Simular pérdida de conexión")
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+
+                            conexion.simularMensajeCorrupto()
+
+                            conexion.recibir()?.let {
+                                procesarRespuesta(it)
+                            }
+                        },
+                        enabled = conectado && !ocupado,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Simular mensaje corrupto")
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+
+                            conexion.simularOcupacionInvalida()
+
+                            conexion.recibir()?.let {
+                                procesarRespuesta(it)
+                            }
+                        },
+                        enabled = conectado && !ocupado,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Simular ocupación inválida")
+                    }
+                }
+            }
         }
+    }
+}
 
-        HorizontalDivider()
+// Tarjeta reutilizable.
+@Composable
+fun TarjetaControl(
+    titulo: String,
+    contenido: @Composable ColumnScope.() -> Unit
+) {
 
-        Text("Estado de la plaza: $ocupacion")
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Blanco
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 2.dp
+        )
+    ) {
 
-        Button(
-            onClick = {
-                enviarOrden("GET", "OCC")
-            },
-            enabled = conectado && !ocupado,
-            modifier = Modifier.fillMaxWidth()
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Consultar ocupacion")
+
+            Text(
+                titulo,
+                fontSize = 18.sp,
+                color = TextoPrincipal,
+                fontWeight = FontWeight.Bold
+            )
+
+            contenido()
         }
+    }
+}
 
-        HorizontalDivider()
+// Indicador reutilizable.
+@Composable
+fun IndicadorEstado(
+    texto: String,
+    color: Color
+) {
 
-        Text("Estado de la barrera: $barrera")
+    Row(
+        verticalAlignment = Alignment.CenterVertically
+    ) {
 
-        Button(
-            onClick = {
-                enviarOrden("CMD", "BARRERA", "UP")
-            },
-            enabled = conectado && !ocupado,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Subir barrera")
-        }
-
-        Button(
-            onClick = {
-                enviarOrden("CMD", "BARRERA", "DOWN")
-            },
-            enabled = conectado && !ocupado,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Bajar barrera")
-        }
-
-        HorizontalDivider()
-
-        Text("Ultimo mensaje: $mensaje")
-
-        HorizontalDivider()
-
-        Text(
-            "Pruebas de seguridad",
-            style = MaterialTheme.typography.titleMedium
+        Box(
+            modifier = Modifier
+                .size(12.dp)
+                .background(
+                    color,
+                    RoundedCornerShape(50)
+                )
         )
 
-        OutlinedButton(
-            onClick = {
-                conexion.simularFalla()
-                conectado = false
-                barrera = "Cerrada"
-                ocupacion = "Sin datos"
+        Spacer(modifier = Modifier.width(8.dp))
 
-                Bitacora.registrar(context, "Falla de conexion simulada")
-
-                enviarOrden("GET", "OCC")
-            },
-            enabled = conectado && !ocupado,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Simular falla de conexion")
-        }
-
-        OutlinedButton(
-            onClick = {
-                conexion.simularMensajeCorrupto()
-                conexion.recibir()?.let {
-                    procesarRespuesta(it)
-                }
-            },
-            enabled = conectado && !ocupado,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Simular mensaje corrupto")
-        }
-
-        OutlinedButton(
-            onClick = {
-                conexion.simularOcupacionInvalida()
-                conexion.recibir()?.let {
-                    procesarRespuesta(it)
-                }
-            },
-            enabled = conectado && !ocupado,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Simular ocupacion invalida")
-        }
-
-        HorizontalDivider()
-
-        OutlinedButton(
-            onClick = {
-                conexion.cerrar()
-                conectado = false
-                barrera = "Cerrada"
-                ocupacion = "Sin datos"
-                mensaje = "Conexion cerrada"
-
-                Bitacora.registrar(context, mensaje)
-            },
-            enabled = conectado && !ocupado,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Desconectar")
-        }
-
-        OutlinedButton(
-            onClick = {
-                conexion.cerrar()
-                onVolver()
-            },
-            enabled = !ocupado,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Volver")
-        }
+        Text(
+            texto,
+            color = color,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
