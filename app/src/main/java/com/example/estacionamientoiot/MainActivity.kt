@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.example.estacionamientoiot.ui.theme.EstacionamientoIoTTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -34,9 +35,22 @@ class MainActivity : ComponentActivity() {
 fun AppEstacionamiento() {
 
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     val conexion: Conexion = remember {
         SimuladorConexion()
+    }
+
+    val estado = remember {
+        EstadoSistema()
+    }
+
+    val controlador = remember {
+        ControladorSistema(
+            context,
+            conexion,
+            estado
+        )
     }
 
     var pantalla by remember {
@@ -44,12 +58,14 @@ fun AppEstacionamiento() {
     }
 
     val plazas = remember {
+
         mutableStateListOf<Plaza>().apply {
             addAll(Almacen.cargar(context))
         }
     }
 
     var siguienteId by remember {
+
         mutableStateOf(
             (plazas.maxOfOrNull { it.id } ?: 0) + 1
         )
@@ -59,7 +75,6 @@ fun AppEstacionamiento() {
         mutableStateOf<Plaza?>(null)
     }
 
-    // Pantallas con navegacion inferior.
     val pantallasPrincipales = listOf(
         "inicio",
         "mapa",
@@ -67,29 +82,120 @@ fun AppEstacionamiento() {
         "mas"
     )
 
-    // Cerrar sesion.
+    // Actualizar y guardar las plazas.
+    fun actualizarPlazas(nuevas: List<Plaza>) {
+
+        plazas.clear()
+        plazas.addAll(nuevas)
+
+        Almacen.guardar(context, plazas)
+    }
+
+    // Actualizar el estado al conectar o desconectar.
+    LaunchedEffect(estado.conexion) {
+
+        if (estado.conectado) {
+
+            actualizarPlazas(
+                SimuladorOcupacion.inicializar(
+                    plazas.toList()
+                )
+            )
+
+        } else {
+
+            actualizarPlazas(
+                SimuladorOcupacion.desconectar(
+                    plazas.toList()
+                )
+            )
+        }
+    }
+
+    // Consultar la ocupacion de una plaza.
+    fun consultarPlaza(plaza: Plaza) {
+
+        if (!estado.conectado || estado.procesando) {
+            return
+        }
+
+        scope.launch {
+
+            val respuesta = controlador.enviarOrden(
+                "GET",
+                "OCC"
+            )
+
+            val ocupacion = when (respuesta) {
+
+                listOf("DAT", "OCC", "0") -> 0
+
+                listOf("DAT", "OCC", "1") -> 1
+
+                else -> return@launch
+            }
+
+            val indice = plazas.indexOfFirst {
+                it.id == plaza.id
+            }
+
+            if (indice >= 0 && estado.conectado) {
+
+                plazas[indice] = plazas[indice].copy(
+                    ocupacion = ocupacion
+                )
+
+                Almacen.guardar(context, plazas)
+
+                val descripcion = if (ocupacion == 0)
+                    "Disponible"
+                else
+                    "Ocupada"
+
+                Bitacora.registrar(
+                    context,
+                    "Plaza ${plaza.codigo}: $descripcion"
+                )
+            }
+        }
+    }
+
+    // Cerrar la conexion al destruir la interfaz.
+    DisposableEffect(controlador) {
+
+        onDispose {
+            controlador.desconectar()
+        }
+    }
+
     fun cerrarSesion() {
 
-        conexion.cerrar()
+        controlador.desconectar()
 
         Bitacora.registrar(
             context,
-            "Sesion cerrada"
+            "Sesión cerrada"
         )
 
         pantalla = "login"
     }
 
-    // Control del boton atras de Android.
+    // Navegacion hacia atras.
     BackHandler(
         enabled = pantalla != "login" &&
                 pantalla != "inicio"
     ) {
 
-        pantalla = when (pantalla) {
-            "form" -> "lista"
-            "lista" -> "mas"
-            else -> "inicio"
+        if (!estado.procesando) {
+
+            pantalla = when (pantalla) {
+
+                "form" -> "lista"
+
+                "lista" -> "mas"
+
+                else -> "inicio"
+            }
         }
     }
 
@@ -97,7 +203,6 @@ fun AppEstacionamiento() {
         modifier = Modifier.fillMaxSize()
     ) {
 
-        // Contenido principal.
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -106,15 +211,20 @@ fun AppEstacionamiento() {
 
             when (pantalla) {
 
-                // Inicio de sesion.
+                // Login.
                 "login" -> PantallaLogin(
+
                     onLoginOk = {
+
+                        controlador.conectar()
+
                         pantalla = "inicio"
                     }
                 )
 
-                // Dashboard.
+                // Panel principal.
                 "inicio" -> PantallaInicio(
+
                     plazas = plazas,
 
                     onPlazas = {
@@ -130,14 +240,26 @@ fun AppEstacionamiento() {
                     }
                 )
 
-                // Mapa del estacionamiento.
+                // Mapa con consulta manual.
                 "mapa" -> PantallaMapa(
-                    plazas = plazas
+
+                    plazas = plazas,
+
+                    conectado = estado.conectado,
+
+                    procesando = estado.procesando,
+
+                    onConsultar = { plaza ->
+                        consultarPlaza(plaza)
+                    }
                 )
 
                 // Control de acceso.
                 "control" -> PantallaControl(
+
                     conexion = conexion,
+
+                    controladorCompartido = controlador,
 
                     onVolver = {
                         pantalla = "inicio"
@@ -162,18 +284,24 @@ fun AppEstacionamiento() {
                     plazas = plazas,
 
                     onNuevo = {
+
                         editando = null
+
                         pantalla = "form"
                     },
 
                     onEditar = {
+
                         editando = it
+
                         pantalla = "form"
                     },
 
-                    onEliminar = {
+                    onEliminar = { plaza ->
 
-                        plazas.remove(it)
+                        plazas.removeAll {
+                            it.id == plaza.id
+                        }
 
                         Almacen.guardar(
                             context,
@@ -182,7 +310,7 @@ fun AppEstacionamiento() {
 
                         Bitacora.registrar(
                             context,
-                            "Plaza eliminada: ${it.codigo}"
+                            "Plaza eliminada: ${plaza.codigo}"
                         )
                     },
 
@@ -207,6 +335,7 @@ fun AppEstacionamiento() {
                         if (actual == null) {
 
                             plazas.add(
+
                                 Plaza(
                                     siguienteId,
                                     codigo,
@@ -232,9 +361,12 @@ fun AppEstacionamiento() {
                             if (indice >= 0) {
 
                                 plazas[indice] =
-                                    actual.copy(
+                                    plazas[indice].copy(
+
                                         codigo = codigo,
+
                                         nivel = nivel,
+
                                         tipo = tipo
                                     )
 
@@ -260,14 +392,19 @@ fun AppEstacionamiento() {
             }
         }
 
-        // Barra de navegacion inferior.
+        // Navegacion inferior.
         if (pantalla in pantallasPrincipales) {
 
             BarraNavegacion(
+
                 pantallaActual = pantalla,
 
                 onNavegar = { destino ->
-                    pantalla = destino
+
+                    if (!estado.procesando) {
+
+                        pantalla = destino
+                    }
                 }
             )
         }

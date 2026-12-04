@@ -1,48 +1,45 @@
 package com.example.estacionamientoiot
 
-import kotlin.random.Random
-
 object SimuladorOcupacion {
 
-    // Genera la primera lectura de ocupacion.
+    // Ocupacion inicial de demostracion.
     fun inicializar(plazas: List<Plaza>): List<Plaza> {
 
-        return plazas.map { plaza ->
-
-            plaza.copy(
-                ocupacion = if (plaza.ocupacion == -1) {
-                    Random.nextInt(0, 2)
-                } else {
-                    plaza.ocupacion
-                }
-            )
-        }
-    }
-
-    // Simula la llegada o salida de un vehiculo.
-    fun actualizar(plazas: List<Plaza>): List<Plaza> {
-
-        if (plazas.isEmpty()) {
-            return plazas
-        }
-
-        val plazaSeleccionada = plazas.random()
+        val ocupadasIniciales = setOf(
+            "A-02",
+            "A-04",
+            "B-01",
+            "B-04"
+        )
 
         return plazas.map { plaza ->
 
-            if (plaza.id == plazaSeleccionada.id) {
+            if (plaza.ocupacion == -1) {
 
                 plaza.copy(
-                    ocupacion = when (plaza.ocupacion) {
-                        0 -> 1
-                        1 -> 0
-                        else -> Random.nextInt(0, 2)
+                    ocupacion = if (
+                        plaza.codigo in ocupadasIniciales
+                    ) {
+                        1
+                    } else {
+                        0
                     }
                 )
 
             } else {
                 plaza
             }
+        }
+    }
+
+    // Estado desconocido al perder la conexion.
+    fun desconectar(plazas: List<Plaza>): List<Plaza> {
+
+        return plazas.map { plaza ->
+
+            plaza.copy(
+                ocupacion = -1
+            )
         }
     }
 }

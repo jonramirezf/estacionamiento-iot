@@ -6,7 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -16,11 +16,28 @@ import androidx.compose.ui.unit.sp
 import com.example.estacionamientoiot.ui.theme.*
 
 @Composable
-fun PantallaMapa(plazas: List<Plaza>) {
+fun PantallaMapa(
+    plazas: List<Plaza>,
+    conectado: Boolean = false,
+    procesando: Boolean = false,
+    onConsultar: (Plaza) -> Unit = {}
+) {
 
     val disponibles = plazas.count { it.ocupacion == 0 }
     val ocupadas = plazas.count { it.ocupacion == 1 }
     val sinDatos = plazas.count { it.ocupacion == -1 }
+
+    var menuAbierto by remember {
+        mutableStateOf(false)
+    }
+
+    var plazaSeleccionadaId by remember {
+        mutableStateOf<Int?>(null)
+    }
+
+    val plazaSeleccionada = plazas.firstOrNull {
+        it.id == plazaSeleccionadaId
+    }
 
     Column(
         modifier = Modifier
@@ -44,8 +61,6 @@ fun PantallaMapa(plazas: List<Plaza>) {
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(modifier = Modifier.height(4.dp))
-
             Text(
                 "ParkControl",
                 color = AzulClaro,
@@ -53,7 +68,6 @@ fun PantallaMapa(plazas: List<Plaza>) {
             )
         }
 
-        // Contenido principal.
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -62,7 +76,7 @@ fun PantallaMapa(plazas: List<Plaza>) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
 
-            // Resumen de disponibilidad.
+            // Resumen general.
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
@@ -74,39 +88,173 @@ fun PantallaMapa(plazas: List<Plaza>) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp),
+                        .padding(14.dp),
                     horizontalArrangement =
                         Arrangement.SpaceEvenly
                 ) {
 
                     ResumenMapa(
-                        cantidad = disponibles,
-                        titulo = "Disponibles",
-                        color = VerdeDisponible
+                        disponibles,
+                        "Disponibles",
+                        VerdeDisponible
                     )
 
                     ResumenMapa(
-                        cantidad = ocupadas,
-                        titulo = "Ocupadas",
-                        color = RojoOcupado
+                        ocupadas,
+                        "Ocupadas",
+                        RojoOcupado
                     )
 
                     ResumenMapa(
-                        cantidad = sinDatos,
-                        titulo = "Sin datos",
-                        color = TextoSecundario
+                        sinDatos,
+                        "Sin información",
+                        TextoSecundario
                     )
                 }
             }
 
-            Text(
-                "Monitoreo simulado",
-                color = TextoSecundario,
-                fontSize = 12.sp
-            )
-
-            // Mapa de los estacionamientos.
+            // Mapa visual.
             MapaEstacionamiento(plazas)
+
+            // Consulta de una plaza.
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = Blanco
+                )
+            ) {
+
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement =
+                        Arrangement.spacedBy(12.dp)
+                ) {
+
+                    Text(
+                        "Consultar disponibilidad",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextoPrincipal
+                    )
+
+                    Text(
+                        "Selecciona un espacio de estacionamiento.",
+                        fontSize = 13.sp,
+                        color = TextoSecundario
+                    )
+
+                    Box(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+
+                        OutlinedButton(
+                            onClick = {
+                                menuAbierto = true
+                            },
+                            enabled = plazas.isNotEmpty() &&
+                                    !procesando,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+
+                            Text(
+                                plazaSeleccionada?.codigo
+                                    ?: "Seleccionar plaza"
+                            )
+
+                            Spacer(
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            Text("▼")
+                        }
+
+                        DropdownMenu(
+                            expanded = menuAbierto,
+                            onDismissRequest = {
+                                menuAbierto = false
+                            }
+                        ) {
+
+                            plazas.sortedBy { it.codigo }
+                                .forEach { plaza ->
+
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                "${plaza.codigo} · " +
+                                                        "Nivel ${plaza.nivel}"
+                                            )
+                                        },
+                                        onClick = {
+
+                                            plazaSeleccionadaId =
+                                                plaza.id
+
+                                            menuAbierto = false
+                                        }
+                                    )
+                                }
+                        }
+                    }
+
+                    // Estado de la plaza seleccionada.
+                    plazaSeleccionada?.let { plaza ->
+
+                        IndicadorEstado(
+                            texto = when (plaza.ocupacion) {
+                                0 -> "Disponible"
+                                1 -> "Ocupada"
+                                else -> "Sin información"
+                            },
+                            color = when (plaza.ocupacion) {
+                                0 -> VerdeDisponible
+                                1 -> RojoOcupado
+                                else -> GrisDesconectado
+                            }
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+
+                            plazaSeleccionada?.let {
+                                onConsultar(it)
+                            }
+                        },
+                        enabled = conectado &&
+                                !procesando &&
+                                plazaSeleccionada != null,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+
+                        Text(
+                            if (procesando)
+                                "Consultando..."
+                            else
+                                "Actualizar disponibilidad"
+                        )
+                    }
+
+                    if (!conectado) {
+
+                        Text(
+                            "Sistema sin conexión",
+                            color = RojoOcupado,
+                            fontSize = 13.sp
+                        )
+                    }
+
+                    if (procesando) {
+
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -132,7 +280,7 @@ fun ResumenMapa(
         Text(
             titulo,
             color = TextoSecundario,
-            fontSize = 12.sp
+            fontSize = 11.sp
         )
     }
 }
