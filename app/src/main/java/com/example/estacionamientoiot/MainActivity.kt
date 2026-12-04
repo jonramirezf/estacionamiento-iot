@@ -168,6 +168,7 @@ fun AppEstacionamiento() {
         }
     }
 
+    // Cerrar la sesion del administrador.
     fun cerrarSesion() {
 
         controlador.desconectar()
@@ -193,6 +194,8 @@ fun AppEstacionamiento() {
                 "form" -> "lista"
 
                 "lista" -> "mas"
+
+                "bitacora" -> "mas"
 
                 else -> "inicio"
             }
@@ -240,7 +243,7 @@ fun AppEstacionamiento() {
                     }
                 )
 
-                // Mapa con consulta manual.
+                // Mapa de estacionamientos.
                 "mapa" -> PantallaMapa(
 
                     plazas = plazas,
@@ -275,6 +278,18 @@ fun AppEstacionamiento() {
 
                     onSalir = {
                         cerrarSesion()
+                    },
+
+                    onBitacora = {
+                        pantalla = "bitacora"
+                    }
+                )
+
+                // Historial de eventos.
+                "bitacora" -> PantallaBitacora(
+
+                    onVolver = {
+                        pantalla = "mas"
                     }
                 )
 
@@ -323,7 +338,7 @@ fun AppEstacionamiento() {
                     }
                 )
 
-                // Registro y edicion.
+                // Registro y edicion de plazas.
                 "form" -> PantallaFormulario(
 
                     plaza = editando,

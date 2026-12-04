@@ -20,7 +20,8 @@ import com.example.estacionamientoiot.ui.theme.*
 @Composable
 fun PantallaMas(
     onPlazas: () -> Unit,
-    onSalir: () -> Unit
+    onSalir: () -> Unit,
+    onBitacora: () -> Unit = {}
 ) {
 
     var confirmarSalida by remember {
@@ -116,8 +117,9 @@ fun PantallaMas(
                 }
             }
 
+            // Opciones de administracion.
             Text(
-                "Gestión del estacionamiento",
+                "Gestión del sistema",
                 fontWeight = FontWeight.Bold,
                 color = TextoPrincipal,
                 fontSize = 18.sp
@@ -131,6 +133,15 @@ fun PantallaMas(
                 onClick = onPlazas
             )
 
+            // Consultar historial de eventos.
+            AccesoInicio(
+                simbolo = "B",
+                titulo = "Bitácora de eventos",
+                descripcion = "Historial de operaciones y seguridad.",
+                onClick = onBitacora
+            )
+
+            // Informacion general.
             Text(
                 "Información del sistema",
                 fontWeight = FontWeight.Bold,
@@ -194,6 +205,7 @@ fun PantallaMas(
                 }
             }
 
+            // Cerrar sesion.
             OutlinedButton(
                 onClick = {
                     confirmarSalida = true
@@ -246,6 +258,7 @@ fun PantallaMas(
                         onSalir()
                     }
                 ) {
+
                     Text(
                         "Cerrar sesión",
                         color = RojoOcupado
@@ -260,6 +273,7 @@ fun PantallaMas(
                         confirmarSalida = false
                     }
                 ) {
+
                     Text("Cancelar")
                 }
             }
@@ -267,6 +281,7 @@ fun PantallaMas(
     }
 }
 
+// Componente de informacion del sistema.
 @Composable
 fun DatoSistema(
     etiqueta: String,
