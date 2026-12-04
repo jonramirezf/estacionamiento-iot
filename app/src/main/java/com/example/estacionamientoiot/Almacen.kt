@@ -6,9 +6,11 @@ object Almacen {
 
     private const val ARCHIVO = "estacionamiento_iot"
     private const val CLAVE = "plazas"
+    private const val INICIALIZADO = "datos_inicializados"
 
-    // Guarda todas las plazas.
+    // Guarda las plazas.
     fun guardar(context: Context, lista: List<Plaza>) {
+
         val prefs = context.getSharedPreferences(
             ARCHIVO,
             Context.MODE_PRIVATE
@@ -19,12 +21,29 @@ object Almacen {
             .apply()
     }
 
-    // Recupera las plazas guardadas.
+    // Recupera e inicializa las plazas.
     fun cargar(context: Context): List<Plaza> {
+
         val prefs = context.getSharedPreferences(
             ARCHIVO,
             Context.MODE_PRIVATE
         )
+
+        if (!prefs.getBoolean(INICIALIZADO, false)) {
+
+            val plazas = if (prefs.contains(CLAVE)) {
+                deTexto(prefs.getString(CLAVE, "") ?: "")
+            } else {
+                DatosIniciales.crearPlazas()
+            }
+
+            prefs.edit()
+                .putString(CLAVE, aTexto(plazas))
+                .putBoolean(INICIALIZADO, true)
+                .apply()
+
+            return plazas
+        }
 
         return deTexto(prefs.getString(CLAVE, "") ?: "")
     }
@@ -36,7 +55,7 @@ object Almacen {
                     "${limpiar(p.tipo)}|${p.ocupacion}"
         }
 
-    // Convierte el texto en una lista de plazas.
+    // Recupera las plazas desde el texto almacenado.
     fun deTexto(texto: String): List<Plaza> {
 
         if (texto.isBlank()) return emptyList()
@@ -68,7 +87,6 @@ object Almacen {
         }
     }
 
-    // Evita conflictos con los separadores.
     private fun limpiar(t: String): String =
         t.replace("|", "-").replace("\n", " ")
 }
