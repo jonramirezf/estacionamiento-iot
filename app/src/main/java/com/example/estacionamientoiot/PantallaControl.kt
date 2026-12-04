@@ -38,10 +38,6 @@ fun PantallaControl(
 
     val estado = controlador.estado
 
-    var mostrarDiagnostico by remember {
-        mutableStateOf(false)
-    }
-
     val disponible = estado.conectado && !estado.procesando
 
     Column(
@@ -110,12 +106,18 @@ fun PantallaControl(
                     }
                 )
 
+                Text(
+                    "Conexión simulada con el microcontrolador.",
+                    fontSize = 13.sp,
+                    color = TextoSecundario
+                )
+
                 if (!estado.conectado) {
 
                     Text(
                         "Control de acceso no disponible. " +
                                 "Barrera cerrada por seguridad.",
-                        color = TextoSecundario,
+                        color = RojoOcupado,
                         fontSize = 13.sp
                     )
                 }
@@ -149,7 +151,7 @@ fun PantallaControl(
                 }
             }
 
-            // Control de la barrera.
+            // Control del actuador.
             TarjetaControl("Barrera de entrada") {
 
                 Box(
@@ -261,128 +263,34 @@ fun PantallaControl(
                 }
             }
 
-            // Herramientas de diagnostico.
-            TarjetaControl("Diagnóstico técnico") {
+            // Informacion de la ultima operacion.
+            TarjetaControl("Actividad del sistema") {
 
-                Text(
-                    "Herramientas de verificación del sistema.",
-                    color = TextoSecundario,
-                    fontSize = 13.sp
-                )
+                if (estado.procesando) {
 
-                OutlinedButton(
-                    onClick = {
-
-                        mostrarDiagnostico =
-                            !mostrarDiagnostico
-                    },
-
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-
-                    Text(
-                        if (mostrarDiagnostico)
-                            "Ocultar diagnóstico"
-                        else
-                            "Ver diagnóstico"
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-
-                if (mostrarDiagnostico) {
-
-                    HorizontalDivider(color = Borde)
-
-                    // Gestion de permisos Bluetooth.
-                    PermisosBluetooth()
-
-                    HorizontalDivider(color = Borde)
-
-                    Text(
-                        "Pruebas de comunicación",
-                        fontWeight = FontWeight.Bold,
-                        color = TextoPrincipal,
-                        fontSize = 16.sp
-                    )
-
-                    OutlinedButton(
-                        onClick = {
-
-                            scope.launch {
-
-                                controlador.simularFalla()
-                            }
-                        },
-
-                        enabled = disponible,
-
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-
-                        Text("Simular pérdida de conexión")
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-
-                            controlador.simularMensajeCorrupto()
-                        },
-
-                        enabled = disponible,
-
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-
-                        Text("Simular mensaje corrupto")
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-
-                            controlador.simularOcupacionInvalida()
-                        },
-
-                        enabled = disponible,
-
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-
-                        Text("Simular ocupación inválida")
-                    }
-
-                    HorizontalDivider(color = Borde)
-
-                    Text(
-                        "Último evento",
-                        fontWeight = FontWeight.Bold,
-                        color = TextoPrincipal
-                    )
-
-                    Text(
-                        estado.ultimaActividad,
-                        color = TextoSecundario,
-                        fontSize = 13.sp
-                    )
-                }
-            }
-
-            // Actividad durante las operaciones.
-            if (estado.procesando) {
-
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth()
-                )
 
                 Text(
                     estado.ultimaActividad,
+                    color = TextoPrincipal,
+                    fontSize = 14.sp
+                )
+
+                Text(
+                    "El historial completo está disponible " +
+                            "en la bitácora de eventos.",
                     color = TextoSecundario,
-                    fontSize = 13.sp
+                    fontSize = 12.sp
                 )
             }
         }
     }
 }
 
-// Tarjeta reutilizable.
+// Tarjeta reutilizable por otras pantallas.
 @Composable
 fun TarjetaControl(
     titulo: String,
@@ -422,7 +330,7 @@ fun TarjetaControl(
     }
 }
 
-// Indicador de estado.
+// Indicador reutilizable de estado.
 @Composable
 fun IndicadorEstado(
     texto: String,

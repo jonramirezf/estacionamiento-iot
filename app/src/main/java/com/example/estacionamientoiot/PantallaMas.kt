@@ -21,7 +21,8 @@ import com.example.estacionamientoiot.ui.theme.*
 fun PantallaMas(
     onPlazas: () -> Unit,
     onSalir: () -> Unit,
-    onBitacora: () -> Unit = {}
+    onBitacora: () -> Unit = {},
+    onDiagnostico: () -> Unit = {}
 ) {
 
     var confirmarSalida by remember {
@@ -133,12 +134,20 @@ fun PantallaMas(
                 onClick = onPlazas
             )
 
-            // Consultar historial de eventos.
+            // Historial de eventos.
             AccesoInicio(
                 simbolo = "B",
                 titulo = "Bitácora de eventos",
                 descripcion = "Historial de operaciones y seguridad.",
                 onClick = onBitacora
+            )
+
+            // Herramientas de diagnostico.
+            AccesoInicio(
+                simbolo = "D",
+                titulo = "Diagnóstico técnico",
+                descripcion = "Conectividad y pruebas del sistema.",
+                onClick = onDiagnostico
             )
 
             // Informacion general.
@@ -281,7 +290,7 @@ fun PantallaMas(
     }
 }
 
-// Componente de informacion del sistema.
+// Componente reutilizable de informacion.
 @Composable
 fun DatoSistema(
     etiqueta: String,

@@ -197,6 +197,8 @@ fun AppEstacionamiento() {
 
                 "bitacora" -> "mas"
 
+                "diagnostico" -> "mas"
+
                 else -> "inicio"
             }
         }
@@ -282,6 +284,10 @@ fun AppEstacionamiento() {
 
                     onBitacora = {
                         pantalla = "bitacora"
+                    },
+
+                    onDiagnostico = {
+                        pantalla = "diagnostico"
                     }
                 )
 
@@ -290,6 +296,19 @@ fun AppEstacionamiento() {
 
                     onVolver = {
                         pantalla = "mas"
+                    }
+                )
+
+                // Herramientas de diagnostico.
+                "diagnostico" -> PantallaDiagnostico(
+
+                    controlador = controlador,
+
+                    onVolver = {
+
+                        if (!estado.procesando) {
+                            pantalla = "mas"
+                        }
                     }
                 )
 
