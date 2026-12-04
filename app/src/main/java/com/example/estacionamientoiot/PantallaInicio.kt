@@ -28,6 +28,8 @@ fun PantallaInicio(
     val ocupadas = plazas.count { it.ocupacion == 1 }
     val sinDatos = plazas.count { it.ocupacion == -1 }
 
+    val sinInformacion = total > 0 && sinDatos == total
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -53,6 +55,7 @@ fun PantallaInicio(
                     ),
                 contentAlignment = Alignment.Center
             ) {
+
                 Text(
                     "P",
                     color = Blanco,
@@ -90,13 +93,13 @@ fun PantallaInicio(
         ) {
 
             Text(
-                "Vista general",
+                "Panel de control",
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextoPrincipal
             )
 
-            // Estado del monitoreo.
+            // Estado de la informacion.
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -105,10 +108,12 @@ fun PantallaInicio(
                     modifier = Modifier
                         .size(10.dp)
                         .background(
-                            if (sinDatos == 0 && total > 0)
-                                VerdeDisponible
-                            else
-                                GrisDesconectado,
+                            when {
+                                total == 0 -> GrisDesconectado
+                                sinInformacion -> GrisDesconectado
+                                sinDatos > 0 -> AmbarAlerta
+                                else -> VerdeDisponible
+                            },
                             RoundedCornerShape(50)
                         )
                 )
@@ -116,9 +121,29 @@ fun PantallaInicio(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
-                    "Monitoreo simulado",
+                    when {
+                        total == 0 ->
+                            "Sin plazas configuradas"
+
+                        sinInformacion ->
+                            "Información no disponible"
+
+                        sinDatos > 0 ->
+                            "Información parcial"
+
+                        else ->
+                            "Información disponible"
+                    },
                     color = TextoSecundario,
                     fontSize = 13.sp
+                )
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                Text(
+                    "Modo demo",
+                    color = TextoSecundario,
+                    fontSize = 11.sp
                 )
             }
 
@@ -137,20 +162,26 @@ fun PantallaInicio(
 
                 IndicadorInicio(
                     titulo = "Disponibles",
-                    cantidad = disponibles,
+                    cantidad = if (sinInformacion)
+                        null
+                    else
+                        disponibles,
                     color = VerdeDisponible,
                     modifier = Modifier.weight(1f)
                 )
 
                 IndicadorInicio(
                     titulo = "Ocupadas",
-                    cantidad = ocupadas,
+                    cantidad = if (sinInformacion)
+                        null
+                    else
+                        ocupadas,
                     color = RojoOcupado,
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            // Resumen de ocupacion.
+            // Resumen general de ocupacion.
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -161,7 +192,8 @@ fun PantallaInicio(
 
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement =
+                        Arrangement.spacedBy(12.dp)
                 ) {
 
                     Row(
@@ -180,58 +212,26 @@ fun PantallaInicio(
                             if (total > 0 && sinDatos == 0)
                                 "${ocupadas * 100 / total}%"
                             else
-                                "Sin lectura completa",
+                                "—",
                             color = AzulPrincipal,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
 
-                    if (total > 0) {
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(12.dp)
-                                .background(Borde)
-                        ) {
-
-                            if (disponibles > 0) {
-
-                                Box(
-                                    modifier = Modifier
-                                        .weight(disponibles.toFloat())
-                                        .fillMaxHeight()
-                                        .background(VerdeDisponible)
-                                )
-                            }
-
-                            if (ocupadas > 0) {
-
-                                Box(
-                                    modifier = Modifier
-                                        .weight(ocupadas.toFloat())
-                                        .fillMaxHeight()
-                                        .background(RojoOcupado)
-                                )
-                            }
-
-                            if (sinDatos > 0) {
-
-                                Box(
-                                    modifier = Modifier
-                                        .weight(sinDatos.toFloat())
-                                        .fillMaxHeight()
-                                        .background(GrisDesconectado)
-                                )
-                            }
-                        }
-                    }
+                    BarraOcupacion(
+                        disponibles = disponibles,
+                        ocupadas = ocupadas,
+                        sinDatos = sinDatos
+                    )
 
                     Text(
                         when {
                             total == 0 ->
                                 "No hay espacios configurados"
+
+                            sinInformacion ->
+                                "Información no disponible"
 
                             sinDatos > 0 ->
                                 "$sinDatos espacios sin lectura"
@@ -266,6 +266,11 @@ fun PantallaInicio(
                         plazas = espacios
                     )
                 }
+
+            // Informacion meteorologica.
+            TarjetaClima()
+
+            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }
@@ -274,7 +279,7 @@ fun PantallaInicio(
 @Composable
 fun IndicadorInicio(
     titulo: String,
-    cantidad: Int,
+    cantidad: Int?,
     color: Color,
     modifier: Modifier = Modifier
 ) {
@@ -309,16 +314,66 @@ fun IndicadorInicio(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                cantidad.toString(),
+                cantidad?.toString() ?: "—",
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,
-                color = color
+                color = if (cantidad == null)
+                    GrisDesconectado
+                else
+                    color
             )
         }
     }
 }
 
-// Resumen compacto por nivel.
+// Barra reutilizable de ocupacion.
+@Composable
+fun BarraOcupacion(
+    disponibles: Int,
+    ocupadas: Int,
+    sinDatos: Int
+) {
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(10.dp)
+            .background(Borde)
+    ) {
+
+        if (disponibles > 0) {
+
+            Box(
+                modifier = Modifier
+                    .weight(disponibles.toFloat())
+                    .fillMaxHeight()
+                    .background(VerdeDisponible)
+            )
+        }
+
+        if (ocupadas > 0) {
+
+            Box(
+                modifier = Modifier
+                    .weight(ocupadas.toFloat())
+                    .fillMaxHeight()
+                    .background(RojoOcupado)
+            )
+        }
+
+        if (sinDatos > 0) {
+
+            Box(
+                modifier = Modifier
+                    .weight(sinDatos.toFloat())
+                    .fillMaxHeight()
+                    .background(GrisDesconectado)
+            )
+        }
+    }
+}
+
+// Resumen por nivel.
 @Composable
 fun ResumenNivel(
     nivel: String,
@@ -329,10 +384,27 @@ fun ResumenNivel(
     val ocupadas = plazas.count { it.ocupacion == 1 }
     val sinDatos = plazas.count { it.ocupacion == -1 }
 
+    val sinInformacion = sinDatos == plazas.size
+
     val titulo = when (nivel) {
+
         "-1" -> "Subterráneo"
+
         "1" -> "Superficie"
-        else -> "Nivel $nivel"
+
+        else -> "Estacionamiento"
+    }
+
+    val tipo = when {
+
+        plazas.all { it.tipo == "Cubierta" } ->
+            "Plazas cubiertas"
+
+        plazas.all { it.tipo == "Descubierta" } ->
+            "Plazas descubiertas"
+
+        else ->
+            "Plazas mixtas"
     }
 
     Card(
@@ -346,83 +418,93 @@ fun ResumenNivel(
         )
     ) {
 
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement =
+                Arrangement.spacedBy(10.dp)
         ) {
 
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(
-                        AzulClaro,
-                        RoundedCornerShape(12.dp)
-                    ),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement =
+                    Arrangement.SpaceBetween,
+                verticalAlignment =
+                    Alignment.CenterVertically
             ) {
 
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+
+                    Text(
+                        titulo,
+                        color = TextoPrincipal,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+
+                    Text(
+                        tipo,
+                        color = TextoSecundario,
+                        fontSize = 12.sp
+                    )
+                }
+
                 Text(
-                    nivel,
+                    "Nivel $nivel",
                     color = AzulPrincipal,
-                    fontSize = 20.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
 
-            Spacer(modifier = Modifier.width(14.dp))
+            BarraOcupacion(
+                disponibles = disponibles,
+                ocupadas = ocupadas,
+                sinDatos = sinDatos
+            )
 
-            Column(
-                modifier = Modifier.weight(1f)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement =
+                    Arrangement.SpaceBetween
             ) {
 
                 Text(
-                    titulo,
-                    color = TextoPrincipal,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
-
-                Text(
-                    "$ocupadas ocupadas · ${plazas.size} espacios",
-                    color = TextoSecundario,
-                    fontSize = 12.sp
-                )
-
-                if (sinDatos > 0) {
-
-                    Text(
-                        "$sinDatos sin lectura",
-                        color = TextoSecundario,
-                        fontSize = 11.sp
-                    )
-                }
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-
-                Text(
-                    if (sinDatos == plazas.size)
-                        "—"
+                    if (sinInformacion)
+                        "— disponibles"
                     else
-                        disponibles.toString(),
-                    color = if (sinDatos == plazas.size)
+                        "$disponibles disponibles",
+                    color = if (sinInformacion)
                         GrisDesconectado
                     else
                         VerdeDisponible,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 12.sp
                 )
 
                 Text(
-                    "Disponibles",
-                    color = TextoSecundario,
-                    fontSize = 10.sp
+                    if (sinInformacion)
+                        "— ocupadas"
+                    else
+                        "$ocupadas ocupadas",
+                    color = if (sinInformacion)
+                        GrisDesconectado
+                    else
+                        RojoOcupado,
+                    fontSize = 12.sp
                 )
             }
+
+            Text(
+                if (sinDatos > 0)
+                    "$sinDatos sin información · ${plazas.size} espacios"
+                else
+                    "${plazas.size} espacios en total",
+                color = TextoSecundario,
+                fontSize = 11.sp
+            )
         }
     }
 }

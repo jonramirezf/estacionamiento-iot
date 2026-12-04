@@ -42,10 +42,6 @@ fun PantallaControl(
         mutableStateOf(false)
     }
 
-    var ocupacion by remember {
-        mutableStateOf("No consultada")
-    }
-
     val disponible = estado.conectado && !estado.procesando
 
     Column(
@@ -130,7 +126,6 @@ fun PantallaControl(
                         if (estado.conectado) {
 
                             controlador.desconectar()
-                            ocupacion = "No consultada"
 
                         } else {
 
@@ -266,67 +261,6 @@ fun PantallaControl(
                 }
             }
 
-            // Consulta manual del dispositivo.
-            TarjetaControl("Consulta de disponibilidad") {
-
-                IndicadorEstado(
-                    texto = if (estado.conectado)
-                        ocupacion
-                    else
-                        "No disponible",
-
-                    color = when {
-
-                        !estado.conectado ->
-                            GrisDesconectado
-
-                        ocupacion == "Disponible" ->
-                            VerdeDisponible
-
-                        ocupacion == "Ocupada" ->
-                            RojoOcupado
-
-                        else ->
-                            GrisDesconectado
-                    }
-                )
-
-                OutlinedButton(
-                    onClick = {
-
-                        scope.launch {
-
-                            val respuesta =
-                                controlador.enviarOrden(
-                                    "GET",
-                                    "OCC"
-                                )
-
-                            ocupacion = when (respuesta) {
-
-                                listOf("DAT", "OCC", "0") ->
-                                    "Disponible"
-
-                                listOf("DAT", "OCC", "1") ->
-                                    "Ocupada"
-
-                                else ->
-                                    "No disponible"
-                            }
-                        }
-                    },
-
-                    enabled = disponible,
-
-                    modifier = Modifier.fillMaxWidth(),
-
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-
-                    Text("Consultar disponibilidad")
-                }
-            }
-
             // Herramientas de diagnostico.
             TarjetaControl("Diagnóstico técnico") {
 
@@ -362,8 +296,6 @@ fun PantallaControl(
                         onClick = {
 
                             scope.launch {
-
-                                ocupacion = "No consultada"
 
                                 controlador.simularFalla()
                             }
