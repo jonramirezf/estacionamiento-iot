@@ -292,6 +292,18 @@ fun PantallaControl(
 
                     HorizontalDivider(color = Borde)
 
+                    // Gestion de permisos Bluetooth.
+                    PermisosBluetooth()
+
+                    HorizontalDivider(color = Borde)
+
+                    Text(
+                        "Pruebas de comunicación",
+                        fontWeight = FontWeight.Bold,
+                        color = TextoPrincipal,
+                        fontSize = 16.sp
+                    )
+
                     OutlinedButton(
                         onClick = {
 
